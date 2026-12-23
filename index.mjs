@@ -85,8 +85,10 @@ const MONTHS = {
  * @returns {import("temporal-polyfill").Temporal.PlainDate
  *   | import("temporal-polyfill").Temporal.ZonedDateTime | null}
  *   A `PlainDate` for date phrases, a `ZonedDateTime` for phrases with a time of day, time-relative
- *   phrases (and `"now"`), or `null` when the phrase isn't recognised.
- * @throws {RangeError} when `opts.zone` isn't a time zone.
+ *   phrases (and `"now"`), or `null` when the phrase isn't recognised or its answer is a date or time
+ *   Temporal cannot hold (`in 999999999 days`).
+ * @throws {RangeError} when `opts.zone` isn't a time zone, `opts.now` is out of range, or a week phrase
+ *   is read with an `opts.weekStart` that isn't one. Never for what `text` says.
  * @example
  * parseNatural("next monday");        // → Temporal.PlainDate
  * parseNatural("in 2 hours");         // → Temporal.ZonedDateTime
@@ -100,6 +102,25 @@ export function parseNatural(text, opts = {}) {
   if (typeof text !== "string") return null;
   const now = reference(opts);
   const weekStart = weekStartOf(opts.weekStart);
+  try {
+    return parse(text, now, weekStart);
+  } catch (error) {
+    if (error instanceof BadOption) throw error.error;
+    // the phrase is understood, but its answer is outside the dates and times Temporal can hold
+    if (error instanceof RangeError) return null;
+    throw error;
+  }
+}
+
+/** Carries an error about an option out of `parse`, so it is not taken for one about the text. */
+class BadOption {
+  constructor(error) {
+    this.error = error;
+  }
+}
+
+/** `parseNatural` once its options are read. Throws a RangeError when the answer is out of Temporal's range. */
+function parse(text, now, weekStart) {
   const s = text.trim().toLowerCase().replace(/\s+/g, " ");
 
   const iso = ISO_DATE_TIME.exec(text.trim());
@@ -351,7 +372,12 @@ function lastWeekday(date, dow) {
 
 /** Resolve "next|last|this <week|month|year>" to that period's start date, via temporals' `startOf`. */
 function period(mod, unit, date, weekStart = "MO") {
-  const base = startOf(date, unit, { weekStart });
+  let base;
+  try {
+    base = startOf(date, unit, { weekStart });
+  } catch (error) {
+    throw unit === "week" && !WEEK_STARTS.includes(weekStart) ? new BadOption(error) : error;
+  }
   const step = { [unit === "week" ? "weeks" : `${unit}s`]: 1 };
   if (mod === "next") return base.add(step);
   if (mod === "last") return base.subtract(step);

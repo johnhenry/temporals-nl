@@ -241,3 +241,35 @@ test("dates in words; without a year, the next time the date comes round", () =>
   assert.equal(nl("3rd of March 2027 noon"), utc("2027-03-03T12:00:00"));
   allNull(["feb 30", "feb 29 2027", "oct 0", "oct 32", "oct", "20", "oct 2027", "foo 20", "oct 20 27"]);
 });
+
+test("an answer outside Temporal's range is null, not a RangeError (#10)", () => {
+  const utcNow = Temporal.ZonedDateTime.from("2026-06-15T10:00[UTC]");
+  const at = (s, ref = utcNow) => parseNatural(s, { now: ref });
+  for (const phrase of [
+    "in 999999999 days",
+    "999999999999 years ago",
+    "in 9999999999 hours",
+    "9999999999 weeks from now",
+    "in 99999999999999999999 months",
+    `in ${"9".repeat(400)} seconds`,
+    "in 999999999 days at 9am",
+  ]) {
+    assert.equal(at(phrase), null, phrase);
+  }
+  // the last and first days Temporal can hold: a step past them has no answer
+  const last = Temporal.ZonedDateTime.from("+275760-09-12T00:00[UTC]");
+  for (const phrase of ["next monday", "next week", "next year", "day after tomorrow", "tomorrow 9am", "in 2 days"]) {
+    assert.equal(at(phrase, last), null, phrase);
+  }
+  assert.equal(at("yesterday", last)?.toString(), "+275760-09-11");
+  const first = Temporal.ZonedDateTime.from("-271821-04-20T12:00[UTC]");
+  for (const phrase of ["last week", "last year", "3 days ago"]) assert.equal(at(phrase, first), null, phrase);
+  assert.equal(at("tomorrow", first)?.toString(), "-271821-04-21");
+  // in range: unchanged
+  assert.equal(at("in 3 days")?.toString(), "2026-06-18");
+  assert.equal(at("in 100000 years")?.toString(), "+102026-06-15");
+  // a wrong option still throws
+  assert.throws(() => parseNatural("in 3 days", { now: utcNow, zone: "Not/AZone" }), RangeError);
+  assert.throws(() => parseNatural("next week", { now: utcNow, weekStart: "XX" }), /invalid weekday/);
+  assert.throws(() => parseNatural("tomorrow", { now: 1e30 }), RangeError);
+});
