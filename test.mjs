@@ -160,3 +160,84 @@ test("weekStart accepts MO..SU and 0..7 (0 and 7 are Sunday) for weeks", () => {
   assert.equal(pw("this week", 3), "2026-10-14");
   assert.equal(pw("this week", "WE"), "2026-10-14");
 });
+
+// --- phrases Viaframe needed (issue #7) ---------------------------------------
+
+// Wednesday 2026-10-14 10:30 UTC.
+const nl = (text, extra = {}) => parseNatural(text, { now: instant, zone: "UTC", ...extra })?.toString() ?? null;
+const utc = (s) => `${s}+00:00[UTC]`;
+const allNull = (phrases) => {
+  for (const text of phrases) assert.equal(nl(text), null, text);
+};
+
+test("the day after tomorrow, the day before yesterday, tmrw", () => {
+  assert.equal(nl("the day after tomorrow"), "2026-10-16");
+  assert.equal(nl("day after tomorrow"), "2026-10-16");
+  assert.equal(nl("the day before yesterday"), "2026-10-12");
+  assert.equal(nl("tmrw"), "2026-10-15");
+  assert.equal(nl("tmrw 9am"), utc("2026-10-15T09:00:00"));
+  assert.equal(nl("the day after tomorrow at 7"), utc("2026-10-16T07:00:00"));
+});
+
+test("compound, fractional and short durations", () => {
+  assert.equal(nl("in 1h30m"), utc("2026-10-14T12:00:00"));
+  assert.equal(nl("in 1.5 hours"), utc("2026-10-14T12:00:00"));
+  assert.equal(nl("in 30s"), utc("2026-10-14T10:30:30"));
+  assert.equal(nl("in 500ms"), utc("2026-10-14T10:30:00.5"));
+  assert.equal(nl("in 1 hour 30 minutes"), utc("2026-10-14T12:00:00"));
+  assert.equal(nl("in 1 hour, 30 minutes"), utc("2026-10-14T12:00:00"));
+  assert.equal(nl("in 1 hour and 30 minutes"), utc("2026-10-14T12:00:00"));
+  assert.equal(nl("in an hour and a half"), utc("2026-10-14T12:00:00"));
+  assert.equal(nl("in half an hour"), utc("2026-10-14T11:00:00"));
+  assert.equal(nl("an hour and a half ago"), utc("2026-10-14T09:00:00"));
+  assert.equal(nl("1h30m ago"), utc("2026-10-14T09:00:00"));
+  assert.equal(nl("in 2d"), "2026-10-16");
+  assert.equal(nl("in 1 week 2 days"), "2026-10-23");
+  assert.equal(nl("in 1 day 2h"), utc("2026-10-15T12:30:00"));
+  assert.equal(nl("in 1.5 days"), utc("2026-10-15T22:30:00"));
+  assert.equal(nl("in 1 week 2 days at 9am"), utc("2026-10-23T09:00:00"));
+  allNull(["an hour and a half", "in 1.5 months", "in a year and a half", "in ahour", "in 1h30", "in 1 hour and", "in and 1 hour", "in 1 fortnight", "in 1h30m at 9am", "in 1.5 days at 9am"]);
+});
+
+test("<duration> from now", () => {
+  assert.equal(nl("3 hours from now"), utc("2026-10-14T13:30:00"));
+  assert.equal(nl("3 days from now"), "2026-10-17");
+  assert.equal(nl("an hour and a half from now"), utc("2026-10-14T12:00:00"));
+  assert.equal(nl("2 days from now at 9am"), utc("2026-10-16T09:00:00"));
+  allNull(["from now", "tomorrow from now", "3 hours from then"]);
+});
+
+test("ISO dates and date-times", () => {
+  assert.equal(nl("2026-12-25"), "2026-12-25");
+  assert.equal(nl("2026-12-25 18:30"), utc("2026-12-25T18:30:00"));
+  assert.equal(nl("2026-12-25 6pm"), utc("2026-12-25T18:00:00"));
+  assert.equal(nl("2026-12-25T18:30:15"), utc("2026-12-25T18:30:15"));
+  assert.equal(nl("2026-12-25T18:30:00.25"), utc("2026-12-25T18:30:00.25"));
+  assert.equal(nl("2026-12-25 18:30", { zone: "Europe/Paris" }), "2026-12-25T18:30:00+01:00[Europe/Paris]");
+  // an offset or Z is the instant itself, shown in the reference zone
+  assert.equal(nl("2026-12-25T18:30:00Z"), utc("2026-12-25T18:30:00"));
+  assert.equal(nl("2026-12-25T18:30:00+02:00"), utc("2026-12-25T16:30:00"));
+  assert.equal(nl("2026-12-25 18:30-0530"), utc("2026-12-26T00:00:00"));
+  // a bracketed zone is the zone of the result
+  assert.equal(nl("2026-12-25T18:30:00+01:00[Europe/Paris]"), "2026-12-25T18:30:00+01:00[Europe/Paris]");
+  assert.equal(nl("2026-12-25T18:30:00Z[Asia/Tokyo]"), "2026-12-26T03:30:00+09:00[Asia/Tokyo]");
+  assert.equal(nl("2026-12-25 18:30 [europe/paris]"), "2026-12-25T18:30:00+01:00[Europe/Paris]");
+  allNull(["2026-02-30", "2026-13-01", "2026-02-30 10:00", "2026-12-25 25:00", "2026-12-25T18:30+25:00", "2026-12-25T18:30[Not/AZone]", "2026-12-25[Europe/Paris]"]);
+  assert.equal(parseNatural("2026-12-25 18:30", { now: Temporal.PlainDate.from("2026-10-14") }), null);
+});
+
+test("dates in words; without a year, the next time the date comes round", () => {
+  assert.equal(nl("oct 20"), "2026-10-20");
+  assert.equal(nl("20 oct"), "2026-10-20");
+  assert.equal(nl("Oct. 20th"), "2026-10-20");
+  assert.equal(nl("oct 14"), "2026-10-14"); // today counts
+  assert.equal(nl("oct 13"), "2027-10-13");
+  assert.equal(nl("feb 29"), "2028-02-29");
+  assert.equal(nl("october 20th, 2027"), "2027-10-20");
+  assert.equal(nl("3rd of March 2027"), "2027-03-03");
+  assert.equal(nl("on the 3rd of may"), "2027-05-03");
+  assert.equal(nl("Oct 20 at 9am"), utc("2026-10-20T09:00:00"));
+  assert.equal(nl("9am on oct 20"), utc("2026-10-20T09:00:00"));
+  assert.equal(nl("3rd of March 2027 noon"), utc("2027-03-03T12:00:00"));
+  allNull(["feb 30", "feb 29 2027", "oct 0", "oct 32", "oct", "20", "oct 2027", "foo 20", "oct 20 27"]);
+});

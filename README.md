@@ -64,18 +64,30 @@ Case-insensitive; extra whitespace is tolerated.
 
 | Pattern | Example | Result type |
 | --- | --- | --- |
-| `today` / `tomorrow` / `yesterday` | `tomorrow` | `PlainDate` |
+| `today` / `tomorrow` (`tmrw`) / `yesterday` | `tomorrow` | `PlainDate` |
+| `the day after tomorrow` / `the day before yesterday` | `day after tomorrow` | `PlainDate` |
 | `now` | `now` | `ZonedDateTime` |
 | `next\|last\|this <weekday>` | `next monday` | `PlainDate` |
 | bare `<weekday>` or `this <weekday>` (the coming one; today counts) | `friday`, `this friday` | `PlainDate` |
 | `next\|last\|this week\|month\|year` | `last month` | `PlainDate` |
-| `in <n> <unit>` / `in a <unit>` | `in 3 days`, `in a week` | date unit → `PlainDate`; time unit → `ZonedDateTime` |
-| `<n> <unit> ago` | `2 weeks ago` | as above |
+| `in <duration>` / `<duration> from now` | `in 3 days`, `in 1h30m`, `3 hours from now` | whole days and larger → `PlainDate`; anything smaller → `ZonedDateTime` |
+| `<duration> ago` | `2 weeks ago`, `an hour and a half ago` | as above |
+| ISO date | `2026-12-25` | `PlainDate` |
+| date in words | `oct 20`, `20 oct`, `october 20th, 2027`, `3rd of March 2027` | `PlainDate` |
+| ISO date-time | `2026-12-25 18:30`, `2026-12-25T18:30:00+02:00`, `2026-12-25T18:30:00Z[Asia/Tokyo]` | `ZonedDateTime` |
 | time of day alone (its next occurrence) | `9am`, `9:30pm`, `17:45`, `9:15:30`, `noon`, `midnight`, `at 9` | `ZonedDateTime` |
 | day + time, either order | `tomorrow 9am`, `9am tomorrow`, `next friday 3pm`, `at 5pm on friday` | `ZonedDateTime` |
-| `in <n> day\|week\|month\|year [at] <time>` | `in 2 days at 9am` | `ZonedDateTime` |
+| whole days or larger, or a date, plus a time | `in 2 days at 9am`, `oct 20 at 9am` | `ZonedDateTime` |
 
-Units: `minute` `hour` `day` `week` `month` `year` (plus `min`/`sec` aliases).
+A duration is one or more `<number> <unit>` parts (`1 hour 30 minutes`, `1h30m`, `1.5 hours`), or uses
+`a`, `an`, `half a`, `half an` and `… and a half`. Units: `ms` `second` `minute` `hour` `day` `week`
+`month` `year` and short forms (`s` `sec` `m` `min` `h` `hr` `d` `w` `wk` `mo` `y` `yr`). Months and
+years must be whole numbers.
+
+A date in words without a year is the next time it comes round (today counts). In an ISO date-time an
+offset or `Z` fixes the instant, a bracketed zone is the zone of the result, and without either offset
+or bracket it is the wall clock of `zone`.
+
 This is deliberately a **starter** grammar — extend the small rule set in
 [`index.mjs`](index.mjs) as needed.
 

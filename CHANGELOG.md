@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- New phrases (#7), all of which returned `null` before:
+  - ISO dates and date-times, with a space or `T`, an offset or `Z`, and/or a bracketed zone.
+  - Dates in words: `oct 20`, `20 oct`, `october 20th, 2027`, `3rd of March 2027` (without a year, the next one).
+  - Compound, fractional and short durations: `in 1h30m`, `in 1.5 hours`, `in 30s`, `in half an hour`,
+    `an hour and a half ago`.
+  - `<duration> from now`, `the day after tomorrow`, `the day before yesterday`, `tmrw`.
+
 ## 0.2.0
 
 - Times of day (#5): `9am`, `9:30pm`, `17:45`, `9:15:30`, `noon`, `midnight`, `at 9`, alone (their next
