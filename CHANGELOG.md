@@ -8,6 +8,9 @@
   - Compound, fractional and short durations: `in 1h30m`, `in 1.5 hours`, `in 30s`, `in half an hour`,
     `an hour and a half ago`.
   - `<duration> from now`, `the day after tomorrow`, `the day before yesterday`, `tmrw`.
+- Fixed (#10): a phrase whose answer is outside the dates and times Temporal can hold (`in 999999999 days`,
+  `999999999999 years ago`, `in 9999999999 hours`) returns `null` instead of throwing a `RangeError`.
+  Wrong options (`zone`, `now`, `weekStart`) throw as before.
 
 ## 0.2.0
 

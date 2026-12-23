@@ -44,7 +44,8 @@ Parse a natural-language phrase into a Temporal value.
 
 **Returns** a `Temporal.PlainDate` for date phrases, a `Temporal.ZonedDateTime`
 for phrases with a time of day, time-relative phrases (and `"now"`), or `null` when
-the phrase isn't recognised.
+the phrase isn't recognised or its answer is a date or time Temporal cannot hold
+(`in 999999999 days`). It never throws for what `text` says, only for a wrong option.
 
 **`options`**
 
