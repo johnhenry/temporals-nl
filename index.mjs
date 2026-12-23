@@ -20,23 +20,47 @@ const WEEKDAYS = {
   sunday: 7, sun: 7,
 };
 
-// Singular unit → Temporal duration field.
-const UNITS = {
-  day: "days", week: "weeks", month: "months", year: "years",
-  hour: "hours", minute: "minutes", min: "minutes", second: "seconds", sec: "seconds",
-};
+// Unit word → Temporal duration field.
+const UNITS = Object.fromEntries(
+  Object.entries({
+    years: "y yr yrs year years",
+    months: "mo mos month months",
+    weeks: "w wk wks week weeks",
+    days: "d day days",
+    hours: "h hr hrs hour hours",
+    minutes: "m min mins minute minutes",
+    seconds: "s sec secs second seconds",
+    milliseconds: "ms msec msecs millisecond milliseconds",
+  }).flatMap(([field, names]) => names.split(" ").map((name) => [name, field])),
+);
+// Length of the units that are elapsed time rather than calendar steps.
+const UNIT_MS = { hours: 3600000, minutes: 60000, seconds: 1000, milliseconds: 1 };
 const PERIODS = { week: "week", month: "month", year: "year" };
-const TIME_FIELDS = new Set(["hours", "minutes", "seconds"]);
+
+const MONTHS = {
+  january: 1, jan: 1, february: 2, feb: 2, march: 3, mar: 3, april: 4, apr: 4, may: 5, june: 6, jun: 6,
+  july: 7, jul: 7, august: 8, aug: 8, september: 9, sep: 9, sept: 9, october: 10, oct: 10,
+  november: 11, nov: 11, december: 12, dec: 12,
+};
 
 /**
  * Parse a natural-language date/time phrase into a Temporal value.
  *
  * Recognised forms (case-insensitive, extra whitespace tolerated):
- * - `today` · `tomorrow` · `yesterday` · `now`
+ * - `today` · `tomorrow` (`tmrw`) · `yesterday` · `the day after tomorrow` · `the day before yesterday` · `now`
  * - `next|last|this <weekday>`, and a bare `<weekday>` (`this` and bare: the coming one, today counts;
  *   `next`: the first one strictly after today; `last`: strictly before)
  * - `next|last|this week|month|year` (period boundaries, via temporals' `startOf`)
- * - `in <n> <unit>` / `in a <unit>` · `<n> <unit> ago` — units: `minute hour day week month year`
+ * - `in <duration>` · `<duration> from now` · `<duration> ago`, a duration being `3 days`, `1h30m`,
+ *   `1 hour 30 minutes`, `1.5 hours`, `half an hour`, `an hour and a half` — units:
+ *   `ms second minute hour day week month year` and their short forms (`s m h d w mo y`). Hours and
+ *   smaller (or a fraction of a day or week) give a `ZonedDateTime`, whole days and larger a `PlainDate`;
+ *   months and years must be whole numbers
+ * - `2026-12-25` · `oct 20` · `20 oct` · `october 20th, 2027` · `3rd of March 2027` (without a year:
+ *   the next time the date comes round, today counts)
+ * - ISO date-times: `2026-12-25 18:30`, `2026-12-25T18:30:00+02:00`, `…Z`, `…[Europe/Paris]`. An offset
+ *   or `Z` fixes the instant, a bracketed zone is the zone of the result, and without either offset or
+ *   bracket it is the wall clock of `zone`
  * - a time of day: `9am` · `9:30pm` · `17:45` · `9:15:30` · `noon` · `midnight` · `at 9` (an hour, 0 to 23),
  *   with `a.m.`/`p.m.` and `@` accepted. Alone, it is its next occurrence (a time that equals `now` has
  *   passed). With a day phrase, in either order, it sets the time on that day: `tomorrow 9am`,
@@ -78,6 +102,9 @@ export function parseNatural(text, opts = {}) {
   const weekStart = weekStartOf(opts.weekStart);
   const s = text.trim().toLowerCase().replace(/\s+/g, " ");
 
+  const iso = ISO_DATE_TIME.exec(text.trim());
+  if (iso) return parseISO(iso, now);
+
   const taken = takeTime(s);
   if (taken.bad) return null;
   if (!taken.time) return parseDate(s.replace(LEAD, ""), now, weekStart);
@@ -94,6 +121,34 @@ export function parseNatural(text, opts = {}) {
   const day = parseDate(rest, now, weekStart);
   if (!day || day.hour !== undefined) return null; // not a day, or an instant ("in 2 hours", "now")
   return atTime(day, time, now);
+}
+
+// date, "T" or space, hh:mm[:ss[.fraction]], optional Z or offset, optional [zone]
+const ISO_DATE_TIME =
+  /^(\d{4})-(\d{2})-(\d{2})(?:t|\s+)(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(?:\s*(z|[+-](?:[01]\d|2[0-3])(?::?[0-5]\d)?))?(?:\s*\[([^\]]+)\])?$/i;
+
+/** A match of `ISO_DATE_TIME` as a ZonedDateTime, or null when it names no real date, time or zone. */
+function parseISO([, year, month, day, hour, minute, second = "0", fraction = "", offset, zone], now) {
+  if (!now.timeZoneId) return null; // a PlainDate reference has no clock
+  const T = globalThis.Temporal;
+  const nanos = fraction.padEnd(9, "0");
+  const fields = {
+    year: Number(year), month: Number(month), day: Number(day),
+    hour: Number(hour), minute: Number(minute), second: Number(second),
+    millisecond: Number(nanos.slice(0, 3)), microsecond: Number(nanos.slice(3, 6)), nanosecond: Number(nanos.slice(6)),
+  };
+  try {
+    const wall = T.PlainDateTime.from(fields, { overflow: "reject" });
+    const timeZone = zone ?? now.timeZoneId;
+    if (!offset) return wall.toZonedDateTime(timeZone);
+    const digits = offset.slice(1).replace(":", "").padEnd(4, "0");
+    const sign = offset[0] === "-" ? -1 : 1;
+    const minutes = offset.toLowerCase() === "z" ? 0 : sign * (Number(digits.slice(0, 2)) * 60 + Number(digits.slice(2)));
+    return wall.toZonedDateTime("UTC").toInstant().subtract({ minutes }).toZonedDateTimeISO(timeZone);
+  } catch (error) {
+    if (error instanceof RangeError) return null;
+    throw error;
+  }
 }
 
 /** A date at a time of day in `now`'s zone (a skipped time lands past the jump, a repeated one is the first). */
@@ -163,8 +218,10 @@ function parseDate(s, now, weekStart) {
   const date = typeof now.toPlainDate === "function" ? now.toPlainDate() : now;
 
   if (s === "today") return date;
-  if (s === "tomorrow") return date.add({ days: 1 });
+  if (s === "tomorrow" || s === "tmrw") return date.add({ days: 1 });
   if (s === "yesterday") return date.subtract({ days: 1 });
+  if (s === "day after tomorrow") return date.add({ days: 2 });
+  if (s === "day before yesterday") return date.subtract({ days: 2 });
   if (s === "now") return now;
 
   let m;
@@ -183,24 +240,99 @@ function parseDate(s, now, weekStart) {
   // bare weekday → the next such day (today counts)
   if (WEEKDAYS[s]) return nextWeekday(date, WEEKDAYS[s], true);
 
-  // in N <unit>  /  in a <unit>
-  if ((m = /^in (\d+|an?|the) (\w+?)s? ?(?:from now)?$/.exec(s))) {
-    const n = /^\d+$/.test(m[1]) ? Number(m[1]) : 1;
-    const field = UNITS[m[2]];
-    if (!field) return null;
-    const dur = { [field]: n };
-    return TIME_FIELDS.has(field) ? now.add(dur) : date.add(dur);
-  }
+  // in <duration> · <duration> from now · <duration> ago
+  if ((m = /^in (.+?)(?: ?from now)?$/.exec(s)) || (m = /^(.+) from now$/.exec(s))) return shift(m[1], 1, now, date);
+  if ((m = /^(.+) ago$/.exec(s))) return shift(m[1], -1, now, date);
 
-  // N <unit> ago
-  if ((m = /^(\d+) (\w+?)s? ago$/.exec(s))) {
-    const field = UNITS[m[2]];
-    if (!field) return null;
-    const dur = { [field]: Number(m[1]) };
-    return TIME_FIELDS.has(field) ? now.subtract(dur) : date.subtract(dur);
-  }
+  return calendarDate(s, date);
+}
 
+/** `now` (or its `date`) moved by the duration written in `text`, forwards (1) or back (-1); null if it isn't one. */
+function shift(text, sign, now, date) {
+  const duration = readDuration(text);
+  if (!duration) return null;
+  const { fields, exact } = duration;
+  const from = exact ? now : date;
+  return sign > 0 ? from.add(fields) : from.subtract(fields);
+}
+
+const TERM = /^(?:(\d+(?:\.\d+)?) ?|(half an?|half|an?) )([a-z]+)(?![a-z]) ?/;
+
+/**
+ * "3 days", "1h30m", "an hour and a half": `{ fields, exact }` (fields: a Temporal duration; exact: it has
+ * a part smaller than a day, so it moves the clock and not only the date), or null.
+ */
+function readDuration(text) {
+  let rest = text.replace(/,/g, " ").replace(/\s+/g, " ").trim().replace(/^the (?=[a-z]+$)/, "a ");
+  const fields = {};
+  let elapsed = 0; // milliseconds
+  let exact = false;
+  let last; // unit of the term before, for "and a half"
+  const add = (field, n) => {
+    if (field in UNIT_MS) {
+      elapsed += n * UNIT_MS[field];
+      exact = true;
+    } else if (Number.isInteger(n)) fields[field] = (fields[field] ?? 0) + n;
+    else if (field === "weeks" || field === "days") {
+      const days = field === "weeks" ? n * 7 : n;
+      fields.days = (fields.days ?? 0) + Math.trunc(days);
+      if (days % 1) {
+        elapsed += (days % 1) * 86400000;
+        exact = true;
+      }
+    } else return false; // half a month has no length
+    return true;
+  };
+  while (rest) {
+    if (last) {
+      if (/^and an? half$/.test(rest)) {
+        if (!add(last, 0.5)) return null;
+        break;
+      }
+      rest = rest.replace(/^and /, "");
+    }
+    const m = TERM.exec(rest);
+    if (!m) return null;
+    const [term, digits, word, unit] = m;
+    if (!(unit in UNITS) || !add(UNITS[unit], digits ? Number(digits) : word.startsWith("half") ? 0.5 : 1)) return null;
+    last = UNITS[unit];
+    rest = rest.slice(term.length);
+  }
+  if (!last) return null;
+  if (elapsed) fields.milliseconds = Math.round(elapsed);
+  return { fields, exact };
+}
+
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const MONTH_DAY = /^([a-z]+)\.? (\d{1,2})(?:st|nd|rd|th)?(?:,? (\d{4}))?,?$/;
+const DAY_MONTH = /^(\d{1,2})(?:st|nd|rd|th)? (?:of )?([a-z]+)\.?(?:,? (\d{4}))?,?$/;
+
+/** `2026-12-25`, `oct 20`, `3rd of march 2027`: a PlainDate, or null. Without a year, the next one from `today`. */
+function calendarDate(s, today) {
+  let m;
+  if ((m = ISO_DATE.exec(s))) return realDate(Number(m[1]), Number(m[2]), Number(m[3]));
+  let month, day, year;
+  if ((m = MONTH_DAY.exec(s))) [, month, day, year] = m;
+  else if ((m = DAY_MONTH.exec(s))) [, day, month, year] = m;
+  else return null;
+  if (!Object.hasOwn(MONTHS, month)) return null;
+  if (year) return realDate(Number(year), MONTHS[month], Number(day));
+  // up to 8 years ahead: the longest wait for a 29 February
+  for (let y = today.year; y <= today.year + 8; y++) {
+    const found = realDate(y, MONTHS[month], Number(day));
+    if (found && globalThis.Temporal.PlainDate.compare(found, today) >= 0) return found;
+  }
   return null;
+}
+
+/** The PlainDate with these numbers, or null when there is no such day. */
+function realDate(year, month, day) {
+  try {
+    return globalThis.Temporal.PlainDate.from({ year, month, day }, { overflow: "reject" });
+  } catch (error) {
+    if (error instanceof RangeError) return null;
+    throw error;
+  }
 }
 
 /** The next date falling on weekday `dow` (1=Mon…7=Sun) at/after `date`; `inclusive` lets today count. */
