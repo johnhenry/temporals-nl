@@ -1,7 +1,7 @@
 {
   "$schema": "https://typedoc.org/schema.json",
   "name": "@johnhenry/temporals-nl",
-  "entryPoints": ["index.mjs"],
+  "entryPoints": ["index.mjs", "locale/es.mjs", "backend/chrono.mjs"],
   "out": "docs",
   "readme": "README.md",
   "navigationLinks": {
