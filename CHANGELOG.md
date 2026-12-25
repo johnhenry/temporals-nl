@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - New phrases (#7), all of which returned `null` before:
   - ISO dates and date-times, with a space or `T`, an offset or `Z`, and/or a bracketed zone.

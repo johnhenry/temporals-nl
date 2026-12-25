@@ -1,6 +1,6 @@
 {
   "name": "@johnhenry/temporals-nl",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "description": "Natural-language date parsing extension for temporals.",
   "main": "index.mjs",
