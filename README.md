@@ -58,7 +58,6 @@ the phrase isn't recognised or its answer is a date or time Temporal cannot hold
 | `zone` | `string` | `now`'s own zone, else the system zone | IANA zone the wall clock means (`9am`, `today`). A `ZonedDateTime` `now` is moved into it. Throws `RangeError` if it isn't a zone |
 | `timeZone` | `string` | system zone | Older spelling of `zone`; used only when `zone` is absent and `now` carries no zone |
 | `weekStart` | `"MO"…"SU"` or `0`…`7` | `"MO"` | Week start for `this/next/last week` (numbers: 1 = Monday … 6 = Saturday, 0 or 7 = Sunday) |
-
 | `keepTime` | `boolean` | `false` | `in 2 days`, `3 weeks from now`, `1 month ago` (whole days and larger) keep the clock of `now`: a `ZonedDateTime` at its wall-clock time in `zone`. Other phrases are unchanged, and so is everything when `now` is a `PlainDate` |
 | `calendar` | `BusinessCalendar` | Monday to Friday, no holidays | What `in 3 business days` counts, from `@johnhenry/temporals/business` |
 | `locale` | a table | English | The language of `text`: see [Other languages](#other-languages) |

@@ -199,6 +199,14 @@ test("compound, fractional and short durations", () => {
   allNull(["an hour and a half", "in 1.5 months", "in a year and a half", "in ahour", "in 1h30", "in 1 hour and", "in and 1 hour", "in 1 fortnight", "in 1h30m at 9am", "in 1.5 days at 9am"]);
 });
 
+test("a duration of zero hours, minutes or seconds is now", () => {
+  for (const phrase of ["in 0 minutes", "0 hours ago", "0 seconds from now", "in 0h 0m", "in 0.0 hours"]) {
+    assert.equal(nl(phrase), utc("2026-10-14T10:30:00"), phrase);
+  }
+  assert.equal(nl("in 0 days"), "2026-10-14");
+  assert.equal(nl("in 0 days 0 hours"), utc("2026-10-14T10:30:00"));
+});
+
 test("<duration> from now", () => {
   assert.equal(nl("3 hours from now"), utc("2026-10-14T13:30:00"));
   assert.equal(nl("3 days from now"), "2026-10-17");

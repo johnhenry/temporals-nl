@@ -557,7 +557,7 @@ function readDuration(text, lang) {
     rest = rest.slice(term.length);
   }
   if (!last) return null;
-  if (elapsed) fields.milliseconds = Math.round(elapsed);
+  if (exact) fields.milliseconds = Math.round(elapsed); // also when 0: Temporal rejects a duration without fields
   return { fields, exact };
 }
 
