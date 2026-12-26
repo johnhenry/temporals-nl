@@ -164,9 +164,9 @@ function `(text, { now }) => value | null`, so you can write your own.
 
 ## Relationship to `temporals`
 
-Depends on `@johnhenry/temporals` (range `^0.2.0 || ^0.3.0`; Node >=26, the same floor as
+Depends on `@johnhenry/temporals` (range `^0.2.0 || ^0.3.0 || ^0.4.0`; Node >=26, the same floor as
 `temporals` itself) and uses its `startOf` for period boundaries, `Interval` for ranges and
-`BusinessCalendar` for business days. It is tested against both 0.2 and 0.3. It is **not** a replacement for `temporals` — it's
+`BusinessCalendar` for business days. It is tested against 0.2, 0.3 and 0.4. It is **not** a replacement for `temporals` — it's
 a thin, opinionated convenience layer on top.
 
 ## Develop
