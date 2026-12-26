@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1
+
+- `@johnhenry/temporals` range is now `^0.2.0 || ^0.3.0 || ^0.4.0`. With 0.3.0, a project on temporals 0.4.0 got a
+  second copy of temporals. Nothing else changes.
+
 ## 0.3.0
 
 - New phrases (#7), all of which returned `null` before:
